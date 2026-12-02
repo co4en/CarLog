@@ -20,6 +20,7 @@ data class Entry(
     val ts: Long,               // время создания, для сортировки
     // пробег
     val gauge: Int? = null,     // уровень топлива по стрелке, %
+    val fuelLiters: Double? = null, // уровень топлива в литрах (по бортовому компьютеру)
     val note: String = "",
     // заправка
     val liters: Double? = null,
@@ -46,9 +47,17 @@ data class CarSettings(
     }
 }
 
+data class Note(
+    val id: String,
+    val text: String,
+    val done: Boolean = false,
+    val ts: Long = System.currentTimeMillis(),
+)
+
 data class LogData(
     val car: CarSettings = CarSettings(),
     val entries: List<Entry> = emptyList(),
+    val notes: List<Note> = emptyList(),
 )
 
 fun newId(): String =
@@ -60,5 +69,6 @@ val FUEL_KINDS = listOf("Super 95", "Super Plus 98", "E10", "Diesel")
 
 val SERVICE_CATS = listOf(
     "Масло и фильтры", "Плановое ТО", "Тормоза", "Шины",
-    "Аккумулятор", "Ремонт", "Мойка и уход", "Другое",
+    "Аккумулятор", "Ремонт", "Покупка запчастей", "Аренда подъёмника",
+    "Покупка инструмента", "Мойка и уход", "Другое",
 )

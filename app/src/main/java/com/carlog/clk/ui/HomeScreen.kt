@@ -77,6 +77,7 @@ fun HomeScreen(vm: LogViewModel, padding: PaddingValues) {
                 }
             }
         }
+        item { NotesCard(vm) }
         item { SettingsCard(vm) }
         item { Spacer(Modifier.height(12.dp)) }
     }

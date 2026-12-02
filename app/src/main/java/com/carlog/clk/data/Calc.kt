@@ -57,7 +57,12 @@ object Calc {
                     val cur = lvl
                     lvl = if (e.full) tank else cur?.let { minOf(tank, it + (e.liters ?: 0.0)) }
                 }
-                EntryType.ODO -> e.gauge?.let { lvl = tank * it / 100.0 }
+                EntryType.ODO -> {
+                    val fl = e.fuelLiters
+                    val g = e.gauge
+                    if (fl != null) lvl = minOf(tank, fl)
+                    else if (g != null) lvl = tank * g / 100.0
+                }
                 EntryType.SVC -> Unit
             }
             prev = e.odo

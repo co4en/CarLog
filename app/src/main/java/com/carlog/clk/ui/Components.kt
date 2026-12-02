@@ -83,6 +83,10 @@ fun fmtDate(s: String): String = try {
     s
 }
 
+/** Число без лишних нулей для полей ввода: 34.0 → "34", 34.5 → "34.5". */
+fun fmtNum(v: Double): String =
+    if (v == Math.floor(v) && !v.isInfinite()) v.toLong().toString() else v.toString()
+
 fun parseNum(s: String): Double? =
     s.trim().replace(',', '.').replace(" ", "").replace(" ", "").toDoubleOrNull()
 
@@ -100,7 +104,12 @@ data class EntryText(val title: String, val sub: String, val right: String)
 fun describe(e: Entry): EntryText = when (e.type) {
     EntryType.ODO -> EntryText(
         "${fmt(e.odo)} км",
-        listOfNotNull(fmtDate(e.date), e.gauge?.let { "топливо $it %" }, e.note.ifBlank { null })
+        listOfNotNull(
+            fmtDate(e.date),
+            e.fuelLiters?.let { "топливо ${fmt(it, if (it % 1.0 == 0.0) 0 else 1)} л" }
+                ?: e.gauge?.let { "топливо $it %" },
+            e.note.ifBlank { null },
+        )
             .joinToString(" · "),
         "",
     )
@@ -380,4 +389,28 @@ fun Hint(text: String?, warn: Boolean = false) {
         style = MaterialTheme.typography.bodySmall,
         color = if (warn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+@Composable
+fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.forEachIndexed { i, label ->
+            val shape = RoundedCornerShape(10.dp)
+            if (i == selected) {
+                Button(
+                    onClick = { onSelect(i) },
+                    shape = shape,
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                ) { Text(label, maxLines = 1, fontSize = 13.sp) }
+            } else {
+                OutlinedButton(
+                    onClick = { onSelect(i) },
+                    shape = shape,
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                ) { Text(label, maxLines = 1, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface) }
+            }
+        }
+    }
 }

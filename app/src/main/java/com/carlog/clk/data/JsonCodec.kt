@@ -21,15 +21,20 @@ object JsonCodec {
         val arr = JSONArray()
         d.entries.forEach { arr.put(entryToJson(it)) }
         root.put("entries", arr)
+        val notes = JSONArray()
+        d.notes.forEach {
+            notes.put(JSONObject().put("id", it.id).put("text", it.text).put("done", it.done).put("ts", it.ts))
+        }
+        root.put("notes", notes)
         return root.toString(2)
     }
 
     /** car = null, если в файле не было настроек машины. */
-    data class Parsed(val car: CarSettings?, val entries: List<Entry>)
+    data class Parsed(val car: CarSettings?, val entries: List<Entry>, val notes: List<Note> = emptyList())
 
     fun decode(text: String): LogData {
         val p = parse(text)
-        return LogData(p.car ?: CarSettings(), p.entries)
+        return LogData(p.car ?: CarSettings(), p.entries, p.notes)
     }
 
     fun parse(text: String): Parsed {
@@ -44,7 +49,20 @@ object JsonCodec {
             )
         }
         val entries = o.optJSONArray("entries")?.let { parseEntries(it) } ?: emptyList()
-        return Parsed(car, entries)
+        val notes = o.optJSONArray("notes")?.let { a ->
+            (0 until a.length()).mapNotNull { i ->
+                a.optJSONObject(i)?.let { n ->
+                    val text = n.str("text")
+                    if (text.isBlank()) null else Note(
+                        id = n.str("id").ifBlank { newId() },
+                        text = text,
+                        done = n.optBoolean("done", false),
+                        ts = n.dbl("ts")?.toLong() ?: System.currentTimeMillis(),
+                    )
+                }
+            }
+        } ?: emptyList()
+        return Parsed(car, entries, notes)
     }
 
     private fun entryToJson(e: Entry): JSONObject = JSONObject().apply {
@@ -56,6 +74,7 @@ object JsonCodec {
         when (e.type) {
             EntryType.ODO -> {
                 e.gauge?.let { put("gauge", it) }
+                e.fuelLiters?.let { put("fuelL", it) }
                 put("note", e.note)
             }
             EntryType.FUEL -> {
@@ -91,6 +110,7 @@ object JsonCodec {
             odo = odo,
             ts = o.dbl("ts")?.toLong() ?: System.currentTimeMillis(),
             gauge = o.dbl("gauge")?.toInt()?.coerceIn(0, 100),
+            fuelLiters = o.dbl("fuelL")?.takeIf { it >= 0 },
             note = o.str("note"),
             liters = o.dbl("liters"),
             price = o.dbl("price"),

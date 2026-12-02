@@ -75,6 +75,9 @@ fun EntryScreen(vm: LogViewModel, padding: PaddingValues, type: EntryType) {
     LazyColumn(state = listState, contentPadding = padding, modifier = Modifier.imePadding()) {
         item { Hero(d.car.name, Calc.curOdo(d.entries), heroSub(d.entries), compact = true) }
         item { Spacer(Modifier.height(9.dp)) }
+        if (type == EntryType.FUEL) {
+            item { PricesWidget(vm) }
+        }
         item {
             Panel {
                 PanelTitle(if (editing != null) "Изменить запись" else formTitle)
@@ -153,14 +156,30 @@ private fun OdoForm(vm: LogViewModel, editing: Entry?, onDone: () -> Unit) {
     val cur = Calc.curOdo(vm.data.entries)
     var date by remember { mutableStateOf(editing?.date ?: today()) }
     var odo by remember { mutableStateOf(editing?.odo?.toString() ?: "") }
-    var hasGauge by remember { mutableStateOf(editing?.gauge != null) }
+    // 0 — не указывать, 1 — по стрелке (%), 2 — в литрах
+    var fuelMode by remember {
+        mutableIntStateOf(
+            when {
+                editing?.fuelLiters != null -> 2
+                editing?.gauge != null -> 1
+                else -> 0
+            }
+        )
+    }
     var gauge by remember { mutableFloatStateOf((editing?.gauge ?: 50).toFloat()) }
+    var fuelL by remember { mutableStateOf(editing?.fuelLiters?.let { fmtNum(it) } ?: "") }
+    val tank = vm.data.car.tank
     var note by remember { mutableStateOf(editing?.note ?: "") }
 
     fun save() {
         val o = odo.toIntOrNull()
         if (o == null) {
             toast(ctx, "Укажите пробег")
+            return
+        }
+        val liters = if (fuelMode == 2) parseNum(fuelL) else null
+        if (fuelMode == 2 && (liters == null || liters < 0)) {
+            toast(ctx, "Укажите, сколько литров в баке")
             return
         }
         vm.upsert(
@@ -170,7 +189,8 @@ private fun OdoForm(vm: LogViewModel, editing: Entry?, onDone: () -> Unit) {
                 date = date,
                 odo = o,
                 ts = editing?.ts ?: System.currentTimeMillis(),
-                gauge = if (hasGauge) gauge.roundToInt() else null,
+                gauge = if (fuelMode == 1) gauge.roundToInt() else null,
+                fuelLiters = if (fuelMode == 2) liters?.let { minOf(it, tank) } else null,
                 note = note.trim(),
             )
         )
@@ -187,17 +207,28 @@ private fun OdoForm(vm: LogViewModel, editing: Entry?, onDone: () -> Unit) {
             )
         }
         OdoHint(odo, cur, editing)
-        Row(
-            Modifier.fillMaxWidth().clickable { hasGauge = !hasGauge },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(checked = hasGauge, onCheckedChange = { hasGauge = it })
-            Text("Отметить уровень топлива по стрелке")
+        Column {
+            SmallLabel("Уровень топлива")
+            Segmented(
+                options = listOf("Не указывать", "По стрелке", "В литрах"),
+                selected = fuelMode,
+                onSelect = { fuelMode = it },
+            )
         }
-        if (hasGauge) {
-            Column {
-                Text("Уровень: ${gauge.roundToInt()} %", fontWeight = FontWeight.SemiBold)
+        when (fuelMode) {
+            1 -> Column {
+                Text(
+                    "Уровень: ${gauge.roundToInt()} % (≈ ${fmt(tank * gauge / 100)} л)",
+                    fontWeight = FontWeight.SemiBold,
+                )
                 Slider(value = gauge, onValueChange = { gauge = it }, valueRange = 0f..100f, steps = 19)
+            }
+            2 -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Field(
+                    "Литров в баке", fuelL, { fuelL = it }, keyboard = KeyboardType.Decimal,
+                    placeholder = "Например, 34",
+                )
+                Hint("Как показывает бортовой компьютер. Бак — ${fmt(tank)} л.")
             }
         }
         Field("Заметка", note, { note = it.take(120) }, placeholder = "Например: поездка в Мюнхен")
