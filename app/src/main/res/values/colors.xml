@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="graphite">#FF16191D</color>
+    <color name="bg_light">#FFF3F3F1</color>
+    <color name="bg_dark">#FF0E1012</color>
+</resources>
